@@ -3,31 +3,28 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1220">
-<title>Pocket Option OTC Scanner</title>
+<title>OTC Scanner V2</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1220;color:#fff;font-family:Arial,sans-serif;padding:16px}
-header{text-align:center;font-size:23px;font-weight:bold;padding:18px;color:#48a5ff}
-.card{background:#172235;border:1px solid #34445b;border-radius:12px;padding:16px;margin:14px 0}
-label{display:block;margin:13px 0 7px;color:#b8c5d8}
-input,textarea,select,button{width:100%;padding:13px;border-radius:8px;border:1px solid #42536c;background:#101a2b;color:white;font-size:15px}
-textarea{height:180px;font-family:monospace;line-height:1.5}
-button{background:#2467d5;font-weight:bold;margin-top:13px;border:0}
-.signal{text-align:center;font-size:32px;font-weight:bold;padding:22px}
-.green{color:#31df91}.red{color:#ff6478}.yellow{color:#ffce65}
-.small{color:#aab7ca;font-size:13px;line-height:1.7}
-.metric{padding:10px;background:#0e1725;border-radius:8px;margin-top:8px}
+body{margin:0;padding:16px;background:#0b1220;color:white;font-family:Arial}
+h2{text-align:center;color:#55aaff}
+.card{background:#182438;padding:16px;border-radius:12px;margin:14px 0}
+label{display:block;margin:12px 0 7px;color:#b8c5d8}
+input,select,textarea,button{width:100%;padding:13px;border-radius:8px;border:1px solid #40516b;background:#101a2b;color:white;font-size:15px}
+textarea{height:190px;font-family:monospace}
+button{background:#2467d5;font-weight:bold;margin-top:12px}
+.signal{text-align:center;font-size:34px;font-weight:bold;padding:22px}
+.green{color:#32df91}.red{color:#ff6478}.yellow{color:#ffce65}
+.small{font-size:13px;color:#aab7ca;line-height:1.7}
 </style>
 </head>
 <body>
-
-<header>POCKET OPTION OTC SCANNER</header>
+<h2>POCKET OPTION OTC SCANNER V2</h2>
 
 <div class="card">
-<b>Market settings</b>
-
+<b>Market selection</b>
 <label>Currency pair</label>
 <select id="pair">
 <option>EUR/USD OTC</option>
@@ -37,6 +34,7 @@ button{background:#2467d5;font-weight:bold;margin-top:13px;border:0}
 <option>USD/CHF OTC</option>
 <option>EUR/JPY OTC</option>
 <option>GBP/JPY OTC</option>
+<option>NZD/USD OTC</option>
 </select>
 
 <label>Expiry suggestion</label>
@@ -46,160 +44,169 @@ button{background:#2467d5;font-weight:bold;margin-top:13px;border:0}
 <option>3 minutes</option>
 </select>
 
-<label>Enter completed candles (oldest first)</label>
+<label>Completed candles (oldest first)</label>
 <div class="small">
 One candle per line: Open,High,Low,Close.
-Enter at least 30 completed candles from your Pocket Option chart.
+Enter at least 30 completed candles.
 </div>
+<textarea id="data" placeholder="1.1000,1.1010,1.0990,1.1005
+1.1005,1.1020,1.1000,1.1015"></textarea>
 
-<textarea id="candles" placeholder="1.1000,1.1010,1.0990,1.1005
-1.1005,1.1020,1.1000,1.1015
-1.1015,1.1025,1.1005,1.1020"></textarea>
-
-<button onclick="analyse()">ANALYSE MARKET</button>
-<button onclick="clearData()" style="background:#39485d">CLEAR DATA</button>
+<button onclick="analyse()">SCAN PATTERN</button>
+<button onclick="clearAll()" style="background:#40516b">CLEAR</button>
 </div>
 
 <div class="card">
 <div class="small">TRADING SIGNAL</div>
 <div id="signal" class="signal yellow">WAIT</div>
-<div id="details" class="small">Enter candle data to begin.</div>
+<div id="reason" class="small">Waiting for candle data.</div>
 </div>
 
 <div class="card">
-<b>Technical indicators</b>
-<div class="metric" id="indicators">
-EMA 9: --<br>
-EMA 21: --<br>
-RSI 14: --
-</div>
+<b>Pattern detection</b>
+<div id="pattern" class="small">No pattern analysed.</div>
 </div>
 
 <div class="card">
-<b>Signal conditions</b>
-<div id="conditions" class="small">
-Trend: Waiting<br>
-Momentum: Waiting<br>
-Candle confirmation: Waiting
-</div>
+<b>Indicators</b>
+<div id="indicators" class="small">EMA 9: --<br>EMA 21: --<br>RSI 14: --</div>
 </div>
 
-<div class="small">
-IMPORTANT: This scanner uses manually entered candle data. It does not connect to Pocket Option or receive automatic OTC prices. Signals are experimental and do not guarantee profit. Use demo trading for testing. No automatic trade execution.
+<div class="card small">
+<b>Important</b><br>
+This is a manual candle-analysis tool. It does not connect to Pocket Option or receive live OTC data. Signals are experimental and are not guaranteed. No automatic trades are placed.
 </div>
 
 <script>
-function ema(values,period){
- let k=2/(period+1);
- let result=values[0];
- for(let i=1;i<values.length;i++){
-  result=values[i]*k+result*(1-k);
- }
- return result;
+function ema(a,n){
+ let k=2/(n+1),v=a[0];
+ for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);
+ return v;
 }
 
-function rsi(values){
- let gains=0,losses=0;
- for(let i=values.length-14;i<values.length;i++){
-  let change=values[i]-values[i-1];
-  if(change>0)gains+=change;
-  else losses-=change;
+function rsi(a){
+ let g=0,l=0;
+ for(let i=a.length-14;i<a.length;i++){
+  let d=a[i]-a[i-1];
+  if(d>0)g+=d; else l-=d;
  }
- if(losses===0)return gains===0?50:100;
- return 100-100/(1+gains/losses);
+ if(g===0&&l===0)return 50;
+ if(l===0)return 100;
+ return 100-100/(1+g/l);
 }
+
+function bullish(c){return c.c>c.o}
+function bearish(c){return c.c<c.o}
 
 function analyse(){
- const raw=document.getElementById("candles").value.trim();
- if(!raw){
-  show("WAIT","Please enter candle data.","yellow");
-  return;
- }
-
- const lines=raw.split(/\n/);
+ let lines=document.getElementById("data").value.trim().split(/\n/);
  let candles=[];
 
  for(let line of lines){
   let v=line.trim().split(/[,\s]+/).map(Number);
   if(v.length!==4||v.some(x=>!Number.isFinite(x))||
-     v[1]<Math.max(v[0],v[3],v[2])||
-     v[2]>Math.min(v[0],v[3])||v[2]>v[1]){
-   show("WAIT","Invalid candle. Use Open,High,Low,Close.","yellow");
+     v[1]<Math.max(v[0],v[2],v[3])||
+     v[2]>Math.min(v[0],v[3])){
+   result("WAIT","Invalid OHLC candle data.","yellow");
    return;
   }
   candles.push({o:v[0],h:v[1],l:v[2],c:v[3]});
  }
 
  if(candles.length<30){
-  show("WAIT","At least 30 completed candles are required.","yellow");
+  result("WAIT","Enter at least 30 completed candles.","yellow");
   return;
  }
 
- const closes=candles.map(c=>c.c);
- const e9=ema(closes,9);
- const e21=ema(closes,21);
- const strength=rsi(closes);
- const last=candles[candles.length-1];
+ let n=candles.length;
+ let last=candles[n-1],prev=candles[n-2];
+ let older=candles[n-3],first=candles[n-4];
+ let closes=candles.map(x=>x.c);
+ let e9=ema(closes,9),e21=ema(closes,21);
+ let strength=rsi(closes);
 
- const range=last.h-last.l;
- const body=Math.abs(last.c-last.o);
- const ratio=range>0?body/range:0;
- const bullish=last.c>last.o;
- const bearish=last.c<last.o;
+ // Four-candle sequences
+ let sequenceCall=bullish(first)&&bearish(older)&&
+                  bullish(prev)&&bullish(last);
+ let sequencePut=bearish(first)&&bullish(older)&&
+                 bearish(prev)&&bearish(last);
 
- const trendUp=e9>e21;
- const trendDown=e9<e21;
+ // Recent support and resistance
+ let recent=candles.slice(n-21,n-1);
+ let support=Math.min(...recent.map(x=>x.l));
+ let resistance=Math.max(...recent.map(x=>x.h));
+ let range=last.h-last.l;
+ let body=Math.abs(last.c-last.o);
+ let ratio=range>0?body/range:0;
 
- let signal="WAIT";
- let reason="Conditions are not strong enough.";
- let cls="yellow";
+ // Rejection wick
+ let lowerWick=Math.min(last.o,last.c)-last.l;
+ let upperWick=last.h-Math.max(last.o,last.c);
 
- if(range===0){
-  reason="No candle movement. Wait.";
- }
- else if(ratio<0.45){
-  reason="Weak candle body. Wait for confirmation.";
- }
- else if(trendUp&&strength>=55&&strength<=70&&bullish){
+ let supportReject=last.l<=support+range*0.15 &&
+                    lowerWick>body*0.8 && bullish(last);
+ let resistanceReject=last.h>=resistance-range*0.15 &&
+                       upperWick>body*0.8 && bearish(last);
+
+ // Reversal candidates
+ let bullReversal=supportReject || sequenceCall;
+ let bearReversal=resistanceReject || sequencePut;
+
+ // Confirmation
+ let callConfirm=bullish(last)&&e9>e21&&
+                 strength>=50&&strength<=75&&ratio>=0.35;
+ let putConfirm=bearish(last)&&e9<e21&&
+                strength>=25&&strength<=50&&ratio>=0.35;
+
+ let signal="WAIT",reason="No complete reversal confirmation.",cls="yellow";
+
+ if(bullReversal&&callConfirm){
   signal="CALL";
-  reason="Bullish trend, momentum and candle confirmation.";
+  reason="Bullish reversal and trend/momentum confirmation.";
   cls="green";
- }
- else if(trendDown&&strength>=30&&strength<=45&&bearish){
+ }else if(bearReversal&&putConfirm){
   signal="PUT";
-  reason="Bearish trend, momentum and candle confirmation.";
+  reason="Bearish reversal and trend/momentum confirmation.";
   cls="red";
+ }else if(sequenceCall){
+  reason="Green-Red-Green-Green detected, but confirmation is incomplete.";
+ }else if(sequencePut){
+  reason="Red-Green-Red-Red detected, but confirmation is incomplete.";
+ }else if(bullReversal||bearReversal){
+  reason="Reversal candidate detected. Wait for confirmation.";
  }
 
+ let patternText=
+ "Green-Red-Green-Green: "+(sequenceCall?"YES":"NO")+"<br>"+
+ "Red-Green-Red-Red: "+(sequencePut?"YES":"NO")+"<br>"+
+ "Bullish support rejection: "+(supportReject?"YES":"NO")+"<br>"+
+ "Bearish resistance rejection: "+(resistanceReject?"YES":"NO");
+
+ document.getElementById("pattern").innerHTML=patternText;
  document.getElementById("indicators").innerHTML=
  "EMA 9: "+e9.toFixed(6)+"<br>"+
  "EMA 21: "+e21.toFixed(6)+"<br>"+
- "RSI 14: "+strength.toFixed(2);
+ "RSI 14: "+strength.toFixed(2)+"<br>"+
+ "Support: "+support.toFixed(6)+"<br>"+
+ "Resistance: "+resistance.toFixed(6);
 
- document.getElementById("conditions").innerHTML=
- "Trend: "+(trendUp?"Bullish":trendDown?"Bearish":"Neutral")+"<br>"+
- "Momentum: "+(strength>=55?"Bullish":strength<=45?"Bearish":"Neutral")+"<br>"+
- "Candle: "+(bullish?"Bullish":bearish?"Bearish":"Doji")+"<br>"+
- "Body strength: "+(ratio*100).toFixed(1)+"%";
-
- show(signal,
- document.getElementById("pair").value+" | Suggested expiry: "+
+ result(signal,
+ document.getElementById("pair").value+" | "+
  document.getElementById("expiry").value+" | "+reason,cls);
 }
 
-function show(s,r,c){
- const el=document.getElementById("signal");
+function result(s,r,c){
+ let el=document.getElementById("signal");
  el.textContent=s;
  el.className="signal "+c;
- document.getElementById("details").textContent=r;
+ document.getElementById("reason").textContent=r;
 }
 
-function clearData(){
- document.getElementById("candles").value="";
- document.getElementById("indicators").innerHTML=
- "EMA 9: --<br>EMA 21: --<br>RSI 14: --";
- document.getElementById("conditions").textContent="Waiting for data";
- show("WAIT","Enter completed candle data.","yellow");
+function clearAll(){
+ document.getElementById("data").value="";
+ document.getElementById("pattern").textContent="No pattern analysed.";
+ document.getElementById("indicators").textContent="EMA 9: -- | EMA 21: -- | RSI 14: --";
+ result("WAIT","Waiting for candle data.","yellow");
 }
 </script>
 </body>
