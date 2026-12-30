@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>1-Minute Candle Scanner</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--muted:#91a2b9;--line:#26364d;--green:#20c58b;--red:#f06472;--yellow:#f4c45e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef4fb;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:20px 16px 14px;background:#101a2a;border-bottom:1px solid var(--line)}h1{font-size:21px;margin:0 0 5px}p{margin:0;color:var(--muted);line-height:1.45}
+.wrap{max-width:760px;margin:auto;padding:14px}.notice{margin:14px 0;padding:12px;border:1px solid #715c2a;background:#2b2414;border-radius:12px;color:#f8dda0;font-size:13px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button,select{background:#1b2a40;border:1px solid #344963;color:#eef4fb;border-radius:10px;padding:10px 13px;font:inherit}
+button.active{background:#254a67;border-color:#4f91b5}button.primary{background:#176b56;border-color:#23896e}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pair{font-weight:700;font-size:16px}.tag{font-size:11px;color:#b9c9db;border:1px solid #3b4c63;border-radius:20px;padding:3px 8px}
+.signal{font-weight:800;font-size:18px}.call{color:var(--green)}.put{color:var(--red)}.wait{color:var(--yellow)}
+.small{font-size:12px;color:var(--muted);margin-top:7px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.metric{background:#0e1725;border-radius:10px;padding:9px}.metric b{display:block;font-size:13px;margin-top:3px}.metric span{font-size:11px;color:var(--muted)}
+footer{padding:18px 4px 30px;color:var(--muted);font-size:12px;line-height:1.5}
+</style></head>
+<body><header><div class="wrap" style="padding:0 14px"><h1>1-Minute Candle Scanner</h1><p>Mobile demo · CALL / PUT pattern alerts · Trade execution disabled</p></div></header>
+<main class="wrap">
+<div class="notice"><b>DEMO DATA ONLY:</b> This page does not receive live market prices. Signals below are generated from simulated examples and must not be used to place trades.</div>
+<div class="toolbar"><button class="active" data-filter="All">All</button><button data-filter="Regular">Regular</button><button data-filter="OTC">OTC</button>
+<select id="pair"><option value="All">All currency pairs</option><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>AUD/USD</option><option>EUR/GBP</option></select><button class="primary" id="refresh">Refresh demo</button></div>
+<div class="row"><b>Scanner results</b><span class="tag">TIMEFRAME: 1 MIN</span></div><div id="results"></div>
+<footer>Educational demo only. Signals are not guaranteed predictions or financial advice. Binary options are high risk. No Pocket Option connection, login, or order placement is included. Live use requires a verified independent market-data provider.</footer>
+</main>
+<script>
+const pairs=[["EUR/USD","Regular"],["GBP/USD","Regular"],["USD/JPY","Regular"],["AUD/USD","Regular"],["EUR/GBP","Regular"],["EUR/USD OTC","OTC"],["GBP/USD OTC","OTC"],["USD/JPY OTC","OTC"],["AUD/USD OTC","OTC"]];
+let filter="All",seed=0;
+function makeResult(name,type,i){const n=(seed*7+i*13)%5;const patterns=["Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];const p=patterns[n],bullish=n===0||n===2,bearish=n===1||n===3;const signal=bullish?"CALL":bearish?"PUT":"WAIT";const entry=bullish?"Only after close above pattern high":bearish?"Only after close below pattern low":"Wait for a clear breakout";return{name,type,p,signal,entry,expiry:"1 minute (demo idea)"}}
+function render(){const selected=document.getElementById("pair").value;const items=pairs.filter(([name,type])=>(filter==="All"||filter===type)&&(selected==="All"||name.replace(" OTC","")===selected)).map(([name,type],i)=>makeResult(name,type,i));document.getElementById("results").innerHTML=items.map(x=>`<section class="card"><div class="row"><span class="pair">${x.name}</span><span class="tag">${x.type}</span></div><div class="row" style="margin-top:12px"><span class="signal ${x.signal.toLowerCase()}">${x.signal}</span><span class="tag">DEMO SIGNAL</span></div><div class="small">Detected pattern: <b>${x.p}</b></div><div class="grid"><div class="metric"><span>Entry condition</span><b>${x.entry}</b></div><div class="metric"><span>Expiry suggestion</span><b>${x.expiry}</b></div></div></section>`).join("")||'<section class="card">No pairs match this filter.</section>'}
+document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));render()}));
+document.getElementById("pair").addEventListener("change",render);document.getElementById("refresh").addEventListener("click",()=>{seed++;render()});render();
+</script></body></html>
